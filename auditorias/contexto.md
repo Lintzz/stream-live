@@ -1,5 +1,5 @@
 # Contexto do projeto
-Atualizado em: 2026-11-23
+Atualizado em: 2026-12-17
 
 ## Projeto
 - Tipo: app desktop Windows (WPF) — transmissão de tela e áudio entre amigos na Radmin VPN
@@ -61,7 +61,8 @@ Atualizado em: 2026-11-23
 - Desde a 2.2.0 (2026-10-06): encoder com deblock, AQ e busca de movimento (movimento rápido com metade do bitrate e sem blocos), keyframe periódico a cada 5 s e nenhum automático do x264
 - Desde a 2.3.0 (2026-10-06): modal de transmitir com miniatura das telas, "Quem pode ver" (ninguém marcado = pública) e "Trocar tela" durante a live; caixas de marcar no tema escuro — ver auditorias/features/modal-de-transmitir.md
 - Desde a 2.3.0: Transmitir e estado da live num card no rodapé da lista de amigos (faixa do topo removida), selo "AO VIVO · N" na barra de título, janela abre em 1200×760 — ver auditorias/features/card-de-transmitir.md
-- 280 testes xUnit (inclui smoke do .exe) + CI no GitHub Actions
+- Desde a 2.7.0 (não lançada): modo tablet — o app Android de tablet/ assiste às lives pelo PC, que só repassa H.264 e PCM (opção desligada de fábrica, TCP 49310 só na rede de casa) — ver auditorias/features/modo-tablet.md
+- 396 testes xUnit (inclui smoke do .exe) + CI no GitHub Actions
 
 ## Planejado, ainda não feito
 - (feito: 2.4.0 publicada) intra-refresh + teto 5 Mbps + 60/30 automático ( testado em live real em 2026-10-06: perda 0,93% → 0,00%, congelamentos 178 → 2) — ver auditorias/features/intra-refresh.md
@@ -77,6 +78,7 @@ Atualizado em: 2026-11-23
 - O IP 26.x é da conta, não da rede: adaptador "Radmin VPN" com 26.x prova que o Radmin está ligado, não que você está numa rede específica
 
 ## Decisões
+- 2026-12-17, nova-feature modo tablet: o PC repassa sem decodificar (os amigos não instalam nada); app nativo no tablet e não página web (pedido do dono); opção desligada de fábrica; só a rede de casa conecta (Radmin recusada); um tablet por vez; testado no tablet com --demo --tablet, falta live real com amigo
 - 2026-10-21: integração com o Discord Voice Widget (repo widget-disc) por eventos nomeados + memória compartilhada (WidgetBridge), não por rede; "Encerrar live" do widget fecha o app sem confirmar (pedido do dono)
 - 2026-10-06: CPU alto era o dono assistindo a própria live (encode + decode na mesma máquina); transmitindo e jogando LoL fica ~50% da máquina. Encoder por hardware (AMF/NVENC/QSV) adiado por decisão do dono
 - 2026-10-06: 60 ou 30 fps automático (EncodeRateGovernor) — jogando, o encoder pulava metade dos quadros e a live usava só 2,5 de 5 Mbps; fixo em 30 recusado pelo dono (perderia os 60 de quem dá conta)

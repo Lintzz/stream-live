@@ -245,6 +245,25 @@ Com o app fechado, o widget o abre com `--transmitir` (`App.OpenBroadcastOnStart
 cai no modal de transmitir depois do aviso da VPN. "Encerrar" fecha como o X, **sem** a
 confirmação, com o Radmin seguindo o `CloseRadminOnExit` salvo. Modo `--demo` não cria a ponte.
 
+### Modo tablet (`TabletRelay`, app em `tablet/`)
+
+Opção "Assistir às lives no tablet" (`AppSettings.TabletRelay`, desligada de fábrica): o app
+Android de `tablet/` (Java puro, `compilar.sh` sem Gradle) escolhe uma live e o PC a assiste
+por ele, **só repassando**. `ViewerSession.ForTablet` → `StreamManager.RelayOnly`: o H.264 sai do
+`OnVideoFrameReceived` antes do decoder (`OnRelayVideoFrame`) e o PCM antes da saída de som
+(`OnRelayAudio`); nada é decodificado, desenhado nem tocado no PC. TCP 49310, formato próprio em
+`TabletProtocol` (`[tipo][tamanho BE][conteúdo]`), um tablet por vez.
+- O repasse só começa num IDR **com SPS** (`CanRelayStartAt`): com intra-refresh a host só manda
+  SPS/PPS no IDR. `_relayStarted` é separado do `_videoDecodedEver` porque este volta a false a
+  cada pedido de keyframe, e o repasse não pode parar por isso. Tablet novo na mesma live:
+  `RestartRelay` (pede IDR).
+- `IsAllowedClient` aceita só loopback e faixas privadas — a Radmin (26/8) fica de fora, senão
+  qualquer um da VPN assistiria pelo seu PC. O tablet só pede amigos da lista; IP fora dela é recusado.
+- Sessão do tablet não marca o amigo como `IsWatching` (o card abriria uma segunda live na grade).
+- `--demo --tablet`: lives desenhadas codificadas pelo encoder real, som em silêncio, escuta só
+  no loopback (o .exe de desenvolvimento não tem regra no firewall); o tablet chega por
+  `adb reverse tcp:49310 tcp:49310`. Detalhes e pendências em `auditorias/features/modo-tablet.md`.
+
 ### Persistência e estado
 
 `friends.json` e `settings.json` em `%LOCALAPPDATA%\StreamLiveApp\` (mesma pasta de
