@@ -128,3 +128,10 @@ obj/
 # Chaves e certificados soltos (o bloco do kit cobre .pfx/.p12/.jks, não estes).
 *.pem
 *.key
+
+# App do tablet: saída do compilar.sh e a chave de assinatura (a senha fica só nesta máquina).
+/tablet/build/
+/tablet/*.apk
+/tablet/*.idsig
+/tablet/chave.jks
+/tablet/chave.senha
