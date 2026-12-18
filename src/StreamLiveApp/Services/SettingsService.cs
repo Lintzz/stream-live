@@ -23,6 +23,12 @@ namespace StreamLiveApp.Services
         /// encontra desmarcada da próxima vez.
         /// </summary>
         public bool CloseRadminOnExit { get; set; } = true;
+
+        /// <summary>
+        /// Modo tablet (<c>TabletRelay</c>): o app do tablet na rede de casa assiste às lives
+        /// pelo PC. Desligado de fábrica porque abre uma porta na rede local.
+        /// </summary>
+        public bool TabletRelay { get; set; }
     }
 
     /// <summary>Lê e grava as preferências em <c>settings.json</c>, ao lado do <c>friends.json</c>.</summary>

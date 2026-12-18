@@ -96,6 +96,35 @@ namespace StreamLiveApp
         public event Action<byte[], int, int, int>? OnVideoFrameDecoded; // payload, width, height, stride
         public event Action<byte[], int, int, int>? OnLocalVideoFrameReady; // raw local pixels
 
+        /// <summary>
+        /// Viewer que só repassa (modo tablet): o vídeo sai ainda em H.264 pelo
+        /// <see cref="OnRelayVideoFrame"/> e o áudio em PCM pelo <see cref="OnRelayAudio"/>, sem
+        /// decodificar, sem desenhar e sem abrir a saída de som do PC. É o que deixa assistir no
+        /// tablet com o jogo na frente: decodificar 1080p a 60 fps e tocar o som aqui era o
+        /// custo inteiro de assistir, e o tablet tem decoder de vídeo próprio.
+        /// </summary>
+        public bool RelayOnly { get; init; }
+
+        // Separado do _videoDecodedEver: aquele volta a false a cada pedido de keyframe, e no
+        // repasse o fluxo não pode parar por isso — o tablet já tem o SPS e segue decodificando.
+        private volatile bool _relayStarted;
+
+        /// <summary>
+        /// Recomeça o repasse no próximo IDR (pedido agora). Para um tablet que acabou de
+        /// conectar numa live que já estava sendo repassada: sem SPS ele não abre nada.
+        /// </summary>
+        public void RestartRelay()
+        {
+            _relayStarted = false;
+            RequestKeyFrame();
+        }
+
+        /// <summary>Quadro H.264 (Annex B) do jeito que chegou do host. Só com <see cref="RelayOnly"/>.</summary>
+        public event Action<byte[]>? OnRelayVideoFrame;
+
+        /// <summary>PCM 44,1 kHz estéreo 16 bits, já sem o byte de tipo. Só com <see cref="RelayOnly"/>.</summary>
+        public event Action<byte[]>? OnRelayAudio;
+
         public event Action<string>? OnAudioCaptureError;
 
         /// <summary>
@@ -476,6 +505,15 @@ namespace StreamLiveApp
         public void ProcessReceivedBinary(byte[] data)
         {
             if (data == null || data.Length < 2 || data[0] != 1) return;
+
+            if (RelayOnly)
+            {
+                var pcm = new byte[data.Length - 1];
+                Buffer.BlockCopy(data, 1, pcm, 0, pcm.Length);
+                System.Threading.Interlocked.Increment(ref _audioFramesDecoded);
+                OnRelayAudio?.Invoke(pcm);
+                return;
+            }
 
             EnsureAudioOutput(new WaveFormat(AudioSampleRate, 16, AudioCapturer.Channels));
 
@@ -915,6 +953,26 @@ namespace StreamLiveApp
         }
 
         /// <summary>
+        /// No modo tablet, o repasse começa num quadro que um decoder zerado consegue abrir:
+        /// IDR com o SPS junto. Com intra-refresh a host só manda SPS/PPS no IDR — o da conexão
+        /// e os pedidos de keyframe —, e um tablet que pegasse o fluxo no meio ficaria sem
+        /// saber nem o tamanho da imagem.
+        /// </summary>
+        internal static bool CanRelayStartAt(byte[] annexB)
+        {
+            bool sps = false, idr = false;
+            for (int i = 0; i + 3 < annexB.Length; i++)
+            {
+                if (annexB[i] != 0 || annexB[i + 1] != 0 || annexB[i + 2] != 1) continue;
+                int type = annexB[i + 3] & 0x1F;
+                if (type == 7) sps = true;
+                else if (type == 5) idr = true;
+                i += 2;
+            }
+            return sps && idr;
+        }
+
+        /// <summary>
         /// O que o viewer faz numa perda de pacote. Host com intra-refresh (2.4+) se recupera
         /// sozinha numa varredura: reter a imagem só congelaria a tela, e pedir IDR traria de
         /// volta a rajada que causava a perda. Host antiga (até a 2.3.0) só se recupera com IDR:
@@ -1200,6 +1258,24 @@ namespace StreamLiveApp
                             _holdingForKeyFrame = false;
                             DetailedDiagnostics.ViewerHold(DiagLabel, false);
                         }
+                    }
+
+                    if (RelayOnly)
+                    {
+                        // Sem retenção aqui: o decoder do tablet segue o fluxo inteiro e o
+                        // intra-refresh limpa a perda nele. O "já decodificou" que cala o pedido
+                        // de keyframe vale a partir do primeiro quadro que dá para decodificar.
+                        if (CanRelayStartAt(payload))
+                        {
+                            _relayStarted = true;
+                            _videoDecodedEver = true;
+                        }
+                        if (_relayStarted)
+                        {
+                            System.Threading.Interlocked.Increment(ref _statsDecodedFrames);
+                            OnRelayVideoFrame?.Invoke(payload);
+                        }
+                        return;
                     }
 
                     bool segurando = _holdingForKeyFrame;

@@ -776,6 +776,13 @@
                                     <TextBlock Foreground="#8A8A94" FontSize="11" Margin="26,4,0,0" TextWrapping="Wrap"
                                                Text="Com esta opção desligada, qualquer máquina da VPN consegue entrar em uma live sem senha."/>
 
+                                    <CheckBox x:Name="ChkTabletRelay" Content="Assistir às lives no tablet" Foreground="White" FontSize="14" Margin="0,18,0,0"
+                                              Checked="ChkTabletRelay_Changed" Unchecked="ChkTabletRelay_Changed"/>
+                                    <TextBlock Foreground="#8A8A94" FontSize="11" Margin="26,4,0,0" TextWrapping="Wrap"
+                                               Text="O app Stream Live Tablet, no mesmo Wi-Fi, mostra quem está em live e abre a live no tablet. Este PC só repassa o vídeo e o som, sem mostrar nem tocar nada aqui."/>
+                                    <TextBlock x:Name="TabletRelayStatusText" Foreground="#9A9AA4" FontSize="11" Margin="26,4,0,0" TextWrapping="Wrap"
+                                               local:LiveAnnouncer.Mode="Polite" Visibility="Collapsed"/>
+
                                     <TextBlock Text="Captura de tela" Foreground="White" FontSize="14" Margin="0,18,0,0"/>
                                     <TextBlock Foreground="#8A8A94" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
                                                Text="A tela é capturada pela Desktop Duplication (DXGI). Quando ela não está disponível — sessão remota, jogo em tela cheia exclusiva —, o app cai sozinho para a captura clássica (GDI)."/>

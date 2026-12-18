@@ -17,6 +17,9 @@ public partial class App : System.Windows.Application
     /// <summary>Aberto pelo widget para transmitir: o modal de transmitir abre sozinho.</summary>
     public static bool OpenBroadcastOnStartup { get; private set; }
 
+    /// <summary><c>--demo --tablet</c>: modo tablet ligado com as lives de mentira.</summary>
+    public static bool TabletInDemo { get; private set; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -29,6 +32,10 @@ public partial class App : System.Windows.Application
         // "--transmitir": o "Iniciar live" do widget da barra com o app fechado. A janela abre
         // já no modal de escolher a tela (ver WidgetBridge).
         OpenBroadcastOnStartup = e.Args.Any(arg => arg.Equals("--transmitir", StringComparison.OrdinalIgnoreCase));
+
+        // "--tablet" (só junto do --demo): liga o modo tablet com as lives desenhadas, para
+        // testar o app do tablet sem Radmin nem amigo (ver TabletRelay).
+        TabletInDemo = DemoMode.IsEnabled && e.Args.Any(arg => arg.Equals("--tablet", StringComparison.OrdinalIgnoreCase));
 
         // Primeira linha da sessão no diagnóstico: versão, build do Windows, GPU e dispositivo
         // de áudio. Sem esse cabeçalho, um log recebido de um amigo não diz nem em que máquina

@@ -71,6 +71,23 @@ namespace StreamLiveApp
         /// <summary>Porta da sinalização do host. Só os testes trocam: o app usa sempre a 8080.</summary>
         internal int Port { get; init; } = 8080;
 
+        /// <summary>
+        /// Sessão do modo tablet (<see cref="TabletRelay"/>): nada é decodificado nem tocado no
+        /// PC — o vídeo H.264 e o PCM saem pelos eventos abaixo. Também não marca o amigo como
+        /// "assistindo" na lista do PC: o card ganharia o "clique para sair", e o clique abriria
+        /// uma segunda live na grade em vez de mexer nesta, que não está lá.
+        /// </summary>
+        public bool ForTablet { get; init; }
+
+        /// <summary>Quadro H.264 (Annex B) para o tablet. Só com <see cref="ForTablet"/>.</summary>
+        public event Action<byte[]>? TabletVideo;
+
+        /// <summary>PCM 44,1 kHz estéreo 16 bits para o tablet. Só com <see cref="ForTablet"/>.</summary>
+        public event Action<byte[]>? TabletAudio;
+
+        /// <summary>Tablet novo numa live já em repasse: recomeça no próximo IDR.</summary>
+        public void RestartTabletVideo() => _streamManager?.RestartRelay();
+
         public event PropertyChangedEventHandler? PropertyChanged;
 
         private WriteableBitmap? _videoBitmap;
@@ -143,7 +160,7 @@ namespace StreamLiveApp
                 if (SetProperty(ref _latencyMs, value))
                 {
                     RaisePropertyChanged(nameof(StatsText));
-                    Friend.SessionInfo = $"{value}ms";
+                    if (!ForTablet) Friend.SessionInfo = $"{value}ms";
                 }
             }
         }
@@ -294,7 +311,7 @@ namespace StreamLiveApp
             if (_disposed || _streamEnded) return;
 
             IsConnected = true;
-            Friend.IsWatching = true;
+            if (!ForTablet) Friend.IsWatching = true;
             if (Health == ConnectionHealth.Conectando && StatusText == "Conectando...")
                 SetHealth(ConnectionHealth.Conectando, "Conectado, aguardando vídeo...");
         }
@@ -632,8 +649,22 @@ namespace StreamLiveApp
                 try { _streamManager.Stop(); } catch { }
             }
 
-            _streamManager = new StreamManager { DiagLabel = FriendName };
+            _streamManager = new StreamManager { DiagLabel = FriendName, RelayOnly = ForTablet };
             ApplyVolume();
+
+            if (ForTablet)
+            {
+                // O vigia de vídeo parado e o "ao vivo" contam o quadro repassado, como contariam
+                // o decodificado: é a mesma prova de que a imagem está chegando.
+                _streamManager.OnRelayVideoFrame += (frame) =>
+                {
+                    Interlocked.Exchange(ref _lastFrameTicks, DateTime.UtcNow.Ticks);
+                    _mediaRestarts = 0;
+                    if (!_streamEnded && Health != ConnectionHealth.AoVivo) SetHealth(ConnectionHealth.AoVivo);
+                    TabletVideo?.Invoke(frame);
+                };
+                _streamManager.OnRelayAudio += (pcm) => TabletAudio?.Invoke(pcm);
+            }
 
             _streamManager.OnVideoFrameDecoded += (pixelData, width, height, stride) =>
             {
@@ -749,6 +780,7 @@ namespace StreamLiveApp
             try { _client?.Stop(); } catch { }
             try { _streamManager?.Stop(); } catch { }
             IsConnected = false;
+            if (ForTablet) return;
             Friend.IsWatching = false;
             Friend.SessionInfo = null;
         }

@@ -165,6 +165,11 @@ namespace StreamLiveApp
                 // numa gravação, e o servidor brigaria pela porta 8080 com o app de verdade.
                 Title = "Stream Live (demonstração)";
                 UpdatePlayerControlsState();
+
+                // "--demo --tablet": o app do tablet assiste às lives desenhadas. É o teste do
+                // modo tablet sem Radmin e sem amigo — e só com o pedido explícito, porque abre
+                // uma porta que o --demo puro não abre (só no loopback; o tablet vem pelo cabo).
+                if (App.TabletInDemo) StartTabletRelay();
                 return;
             }
 
@@ -180,6 +185,7 @@ namespace StreamLiveApp
             // O servidor precisa estar no ar antes do primeiro teste de status: senao um amigo
             // apontando para esta maquina (ou o loopback) aparece offline ate o proximo ciclo.
             StartSignalingServer();
+            if (_settings.TabletRelay) StartTabletRelay();
             StartStatusTimer();
             _ = NotifyFriendsOfChangeAsync();
             UpdatePlayerControlsState();
@@ -433,6 +439,74 @@ namespace StreamLiveApp
             if (ChkFriendsOnly == null) return;
             if (_server != null) _server.RestrictToAllowedIps = ChkFriendsOnly.IsChecked == true;
             PersistSettings();
+        }
+
+        // ───────────────────────────── Modo tablet ─────────────────────────────
+
+        private TabletRelay? _tabletRelay;
+
+        private void ChkTabletRelay_Changed(object sender, RoutedEventArgs e)
+        {
+            if (ChkTabletRelay == null || _loadingSettings) return;
+            PersistSettings();
+            if (ChkTabletRelay.IsChecked == true) StartTabletRelay();
+            else StopTabletRelay();
+        }
+
+        /// <summary>
+        /// Liga o repasse para o app do tablet (ver <see cref="TabletRelay"/>). Falhar aqui — porta
+        /// ocupada, por exemplo — não pode atrapalhar o resto do app: só o tablet não acha o PC.
+        /// </summary>
+        private void StartTabletRelay()
+        {
+            if (_tabletRelay != null) return;
+            try
+            {
+                var dispatcher = System.Windows.Application.Current.Dispatcher;
+                _tabletRelay = new TabletRelay(
+                    friends: () => dispatcher.CheckAccess()
+                        ? (_friends?.ToList() ?? new List<Friend>())
+                        : dispatcher.Invoke(() => _friends?.ToList() ?? new List<Friend>()),
+                    runOnUi: action => dispatcher.InvokeAsync(action),
+                    loopbackOnly: DemoMode.IsEnabled);
+                ShowTabletRelayStatus(DemoMode.IsEnabled
+                    ? "Ligado só para esta máquina (demonstração): conecte o tablet pelo cabo com adb reverse."
+                    : $"Ligado. Abra o Stream Live Tablet no mesmo Wi-Fi (este PC: {DescribeLanAddress()}).");
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLog.Error("Tablet", "nao foi possivel ligar o modo tablet", ex);
+                ShowTabletRelayStatus($"Não deu para ligar: a porta {TabletProtocol.DefaultPort} está ocupada por outro programa. Feche-o e marque de novo.");
+            }
+        }
+
+        private void StopTabletRelay()
+        {
+            _tabletRelay?.Dispose();
+            _tabletRelay = null;
+            ShowTabletRelayStatus(null);
+        }
+
+        private void ShowTabletRelayStatus(string? text)
+        {
+            if (TabletRelayStatusText == null) return;
+            TabletRelayStatusText.Text = text ?? string.Empty;
+            TabletRelayStatusText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>IPv4 da rede de casa deste PC, só para o texto de ajuda.</summary>
+        private static string DescribeLanAddress()
+        {
+            try
+            {
+                var lan = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
+                    .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+                    .Select(a => a.Address)
+                    .FirstOrDefault(a => !System.Net.IPAddress.IsLoopback(a) && TabletProtocol.IsAllowedClient(a));
+                return lan?.ToString() ?? "sem rede local";
+            }
+            catch { return "sem rede local"; }
         }
 
         /// <summary>
@@ -1621,6 +1695,7 @@ namespace StreamLiveApp
             try
             {
                 ChkFriendsOnly.IsChecked = _settings.RestrictToFriends;
+                ChkTabletRelay.IsChecked = _settings.TabletRelay;
             }
             finally
             {
@@ -1637,6 +1712,7 @@ namespace StreamLiveApp
             if (_loadingSettings) return;
 
             _settings.RestrictToFriends = ChkFriendsOnly?.IsChecked != false;
+            _settings.TabletRelay = ChkTabletRelay?.IsChecked == true;
 
             SettingsService.Save(_settings);
         }
@@ -1875,6 +1951,7 @@ namespace StreamLiveApp
         protected override void OnClosed(EventArgs e)
         {
             _widgetBridge?.Dispose();
+            _tabletRelay?.Dispose();
             _server?.Stop();
 
             // Depois de derrubar o servidor: quem recebe o aviso sonda e já encontra a porta
