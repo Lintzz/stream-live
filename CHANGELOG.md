@@ -5,6 +5,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versões
 
 ## [Não lançado]
 
+## [2.7.0] - 2026-12-17
+
 ### Adicionado
 - Modo tablet: com "Assistir às lives no tablet" ligado nas Configurações, o app Stream Live Tablet (Android, no mesmo Wi-Fi) mostra quem está em live e abre a live no tablet. O PC só repassa o vídeo e o som, sem mostrar nem tocar nada, e quase não pesa enquanto você joga.
 
