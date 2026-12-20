@@ -58,13 +58,14 @@ existe Radmin para Android) e os amigos não vão instalar outra VPN: o PC faz a
   (vídeo encaixado sem esticar, AudioTrack tocando), voltar, live do Diego, PC fechado no meio
   ("Reconectando ao PC..."), PC reaberto → o tablet voltou sozinho à mesma live.
 
+Em 2026-12-20, com a 2.7.0 instalada no PC, o dono testou e disse que está tudo funcionando;
+publicada no mesmo dia.
+
 ## Pendências
-- **Live real com amigo pelo tablet** (o caminho `ViewerSession.ForTablet` + `RelayOnly` só roda
-  com host de verdade; o `--demo` não passa por ele). Medir CPU do PC assistindo pelo tablet.
-- Achar o PC pelo Wi-Fi (varredura) só foi exercido no Painel PoE2, de onde veio o código; aqui
-  o teste foi pelo cabo.
+- Medir a CPU do PC assistindo pelo tablet durante um jogo (o teste do dono confirmou que
+  funciona, não mediu).
 - A regra de firewall do app instalado é só do perfil Público (a rede de casa desta máquina
   está como Pública, então funciona). Rede marcada como Privada pediria permissão no Windows.
 
 ## Versão
-`feat` → **menor** (próxima entrega: 2.7.0). Não muda nada para os amigos.
+`feat` → **menor**: saiu na 2.7.0 (2026-12-20). Não muda nada para os amigos.
